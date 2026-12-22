@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en" translate="no">
+<head>
+<meta charset="utf-8"><meta name="google" content="notranslate"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Short Fuse: basketball with a live firework</title><meta name="description" content="Two on two basketball for friends and family. The ball is a live firework. Every basket blows up."><meta name="robots" content="noindex"><meta name="theme-color" content="#221a1c">
+<link rel="icon" href="icon.svg"><link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/jsm/"}}</script>
+</head>
+<body>
+<canvas id="c" aria-label="Basketball match"></canvas>
+<div id="hud" hidden>
+  <div class="bug" id="bug"><div class="side r"><b>RED</b><span id="sr">0</span></div><div class="mid"><span id="ck">3:00</span><i id="ckn"></i></div><div class="side b"><span id="sb">0</span><b>BLUE</b></div></div>
+  <div id="tags"></div><div id="pops"></div><div id="call"></div><div id="fz"></div><div id="cards"><div class="team r"></div><div class="team b"></div></div>
+  <button id="pz" class="ib" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M7 4h4v16H7zM14 4h4v16h-4z"/></svg></button>
+</div>
+<div id="touch" hidden><div id="stk"><i></i></div><button id="tT">TURBO</button><button id="tB">PASS</button><button id="tA">SHOOT</button></div>
+<div id="turn"><svg viewBox="0 0 100 100" aria-hidden="true"><rect x="34" y="12" width="32" height="56" rx="6"/><path d="M14 62c4 18 20 28 38 26M44 78l9 10-11 8"/></svg><p class="dis">Turn your phone sideways</p></div><div id="ui"></div><div id="toast" role="status"></div>
+<div id="load"><div class="lk"></div><div class="fuse"><i></i></div><p>Packing the fireworks</p></div>
+<noscript>This game needs JavaScript.</noscript>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
