@@ -117,3 +117,5 @@ body.tch #tip{bottom:auto;top:max(74px,calc(13*var(--u)))}
 @media (max-height:460px){.pause .in{gap:9px}.pause nav{gap:6px}.seat .nm{gap:0;margin:0 -4px}.ar{width:26px}.seats:not(.n6) .nm b{font-size:min(14px,1.72vw)}.seats.n6 .st{font-size:10.5px;white-space:nowrap}.team.n3 .card .tx{padding-left:4px;padding-right:3px}.team.n3 .card .tx b{font-size:10px;letter-spacing:-.03em;text-overflow:clip}}
 @media (max-height:460px) and (max-width:740px){.res .low{gap:10px;padding:0 10px 10px}.tab th{font-size:10px;padding:.4em .3em .2em}.tab td{padding:.02em .3em;font-size:15px}.res nav{padding-right:2.2em}.res .btn{font-size:14px;padding:.2em 1.15em}}
 @media (prefers-reduced-motion:no-preference){#touch #tA.go{animation:go .5s ease-in-out infinite alternate}@keyframes go{to{box-shadow:0 0 0 5px var(--paper),0 0 0 13px var(--ink)}}}
+/* tablets and upright phones: the player cards are taller there, the buttons keep clear of them */
+@media (min-height:600px){#tA{bottom:calc(76px + var(--b))}#tB{bottom:calc(68px + var(--b))}#tT{bottom:calc(180px + var(--b))}#touch #stk{bottom:calc(80px + var(--b))}}
