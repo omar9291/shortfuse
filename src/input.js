@@ -1,10 +1,11 @@
 // Local controls. Every device gives {x, z, a, b, t}: move, shoot/jump, pass/steal, turbo. Up on the screen is -z.
+import { touch as touchy } from './mobile.js'
 export const KEYS = {
   k1: { label: 'KEYBOARD LEFT', short: 'WASD', up: ['KeyW'], down: ['KeyS'], left: ['KeyA'], right: ['KeyD'], a: ['Space', 'KeyJ'], b: ['KeyE', 'KeyK', 'KeyQ'], t: ['ShiftLeft', 'KeyL'], show: { move: 'W A S D', a: 'SPACE', b: 'E', t: 'L SHIFT' } },
   k2: { label: 'KEYBOARD RIGHT', short: 'ARROWS', up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'], a: ['Period', 'Enter', 'Numpad1', 'NumpadEnter'], b: ['Comma', 'Numpad2'], t: ['Slash', 'ShiftRight', 'Numpad3', 'Minus'], show: { move: '← ↑ ↓ →', a: '.', b: ',', t: 'R SHIFT' } },
 }
 export function makeInput() {
-  const down = new Set(), subs = []; let lastDev = matchMedia('(pointer:coarse)').matches && navigator.maxTouchPoints > 0 ? 'touch' : 'k1'
+  const down = new Set(), subs = []; let lastDev = touchy ? 'touch' : 'k1'
   const typing = e => e.target && (e.target.tagName === 'INPUT' && e.target.type !== 'range' || e.target.tagName === 'TEXTAREA')
   const devOf = c => Object.keys(KEYS).find(k => ['up', 'down', 'left', 'right', 'a', 'b', 't'].some(n => KEYS[k][n].includes(c)))
   addEventListener('keydown', e => { if (typing(e) || e.metaKey || e.ctrlKey || e.altKey) return; if (!e.repeat) { down.add(e.code); const d = devOf(e.code); if (d) lastDev = d; for (const f of subs) f({ dev: d, code: e.code, act: d && ['up', 'down', 'left', 'right', 'a', 'b', 't'].find(n => KEYS[d][n].includes(e.code)), ev: e }) } if (/^(Arrow|Space|Numpad|Slash|Quote|Tab)/.test(e.code) && !(e.code === 'Space' && e.target?.tagName === 'BUTTON' && e.target.matches(':focus-visible') && !document.body.dataset.play)) e.preventDefault() })
