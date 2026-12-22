@@ -4,6 +4,8 @@ import { ROSTER } from './roster.js'
 import { LEVELS } from './bots.js'
 const N = ROSTER.length
 export const SIZES = [1, 2, 3], TIMES = [2, 3, 5]
+// names come from other people's keyboards: letters and digits only, ten of them
+export const cleanName = s => [...String(s ?? '').normalize('NFKC').toUpperCase().replace(/[^\p{L}\p{N} _-]/gu, '').replace(/\s+/g, ' ').trim()].slice(0, 10).join('').trim()
 export function makeLobby(opts = {}) {
   if (opts.v !== 2) opts = { ...opts, v: 2, ...(opts.level >= 0 ? { level: opts.level + 1 } : {}) }   // saved rules from before the weakest bots existed
   const L = { opts: { size: 2, minutes: 3, level: 1, ...opts }, seats: [] }, seat = team => ({ team, who: null, c: 0, ready: false, name: '', tok: '' })
@@ -16,7 +18,7 @@ export function makeLobby(opts = {}) {
   const of = who => L.seats.find(s => s.who === who)
   return Object.assign(L, {
     of, order, resize, humans: () => L.seats.filter(s => s.who).length, full: () => L.seats.every(s => s.who),
-    join(who, { name = '', tok = '', c = -1 } = {}) { if (of(who)) return of(who); const n = [0, 1].map(t => L.seats.filter(s => s.team === t && s.who).length), free = L.seats.filter(s => !s.who); const s = free.find(s => tok && s.tok === tok) || free.sort((a, b) => n[a.team] - n[b.team])[0]; if (!s) return null; s.who = who; s.name = String(name).slice(0, 10); s.tok = tok; s.ready = false; s.n = ++joinN; if (c >= 0 && c < N) s.c = c | 0; bots(); return s },
+    join(who, { name = '', tok = '', c = -1 } = {}) { if (of(who)) return of(who); const n = [0, 1].map(t => L.seats.filter(s => s.team === t && s.who).length), free = L.seats.filter(s => !s.who); const s = free.find(s => tok && s.tok === tok) || free.sort((a, b) => !!a.tok - !!b.tok || n[a.team] - n[b.team])[0]; if (!s) return null; s.who = who; s.name = String(name).slice(0, 10); s.tok = tok; s.ready = false; s.n = ++joinN; if (c >= 0 && c < N) s.c = c | 0; bots(); return s },
     leave(who, keepTok = false) { const s = of(who); if (!s) return false; s.who = null; s.ready = false; if (!keepTok) s.tok = ''; bots(); return true },
     // one button from one player. returns what happened, for sound and text
     act(who, a) { const s = of(who); if (!s) return ''

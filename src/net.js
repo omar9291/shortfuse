@@ -20,7 +20,7 @@ export function makeNet(h) {
     })
   }
   // a phone that sleeps or shows another app loses the room service. The host comes back under the same code, at once when the page is visible again
-  function again(now = false) { clearTimeout(timer); timer = setTimeout(async () => { if (closed || role !== 'host') return; const k = tries; tries = -1; try { await broker(myId); tries = 0; if (k > 3) h.onState?.('The room is open for new friends again.') } catch { tries = k + 1; if (tries === 4 && !line?.up) h.onState?.('The room service is not reachable. Friends already in the room stay connected.'); again() } }, now ? 0 : Math.min(6000, 400 * 2 ** Math.max(0, tries))) }
+  function again(now = false) { clearTimeout(timer); timer = setTimeout(async () => { if (closed || role !== 'host') return; const k = tries; tries = -1; try { await broker(myId); tries = 0; if (k > 3) h.onState?.('The room is open for new friends again.') } catch (e) { tries = k + 1; if (e.message === 'taken' && h.onTaken?.()) return; if (tries === 4 && !line?.up) h.onState?.('The room service is not reachable. Friends already in the room stay connected.'); again() } }, now ? 0 : Math.min(6000, 400 * 2 ** Math.max(0, tries))) }
   const seen = () => { if (document.hidden) { hid = Date.now(); return } if (role === 'host' && !closed && tries >= 0 && myId && (ws?.readyState !== 1 || Date.now() - hid > 4000)) { const o = ws; ws = null; clearInterval(beat); try { o?.close() } catch { } again(true) } if (role === 'host' && Date.now() - hid > 4000) line?.wake() }
   document.addEventListener('visibilitychange', seen); addEventListener('online', seen)
   function peer(id, cid) {
@@ -34,9 +34,10 @@ export function makeNet(h) {
   function spare(id, i, to) { const ch = { readyState: 'open', get bufferedAmount() { return line ? line.busy(i) * 4 : 0 }, send: s => line?.send(i, to, 'd', s) }, p = { id, i, relay: true, pc: { close: () => line?.send(i, to, 'x') }, r: ch, u: ch, open: true, gone: false }; peers.set(id, p); return p }
   const data = (p, d) => { let m; try { m = JSON.parse(d) } catch { return } h.onMsg?.(p.id, m) }
   function hostLine(code) { if (!canRelay()) return; line?.stop(); line = makeLine(code, 'h', { msg: (f, k, d, i) => { const id = 'q-' + f; let p = peers.get(id); if (k === 'hello') { line.send(i, f, 'welcome'); return } if (k === 'x') { if (p) drop(p); return } if (k !== 'd') return; if (!p) { if (peers.size > 11) return; p = spare(id, i, f); h.onPeer?.(id) } data(p, d) } }, true) }
+  // the first channel is often open a moment before the second. What arrives in between waits, otherwise the answer to it is lost
   function wire(p, ch) {
-    p[ch.label] = ch; ch.onmessage = e => { let m; try { m = JSON.parse(e.data) } catch { return } h.onMsg?.(p.id, m) }
-    ch.onopen = () => { if (p.r?.readyState === 'open' && p.u?.readyState === 'open' && !p.open && !p.gone) { p.open = true; p.ok?.(); h.onPeer?.(p.id) } }
+    p[ch.label] = ch; ch.onmessage = e => { let m; try { m = JSON.parse(e.data) } catch { return } if (p.open || p.gone) h.onMsg?.(p.id, m); else if ((p.early ||= []).length < 20) p.early.push(m) }
+    ch.onopen = () => { if (p.r?.readyState === 'open' && p.u?.readyState === 'open' && !p.open && !p.gone) { p.open = true; p.ok?.(); h.onPeer?.(p.id); const q = p.early || []; p.early = null; for (const m of q) h.onMsg?.(p.id, m) } }
     ch.onclose = () => drop(p)
   }
   async function onSignal(m) {
@@ -47,14 +48,14 @@ export function makeNet(h) {
     else if (m.type === 'EXPIRE') { const p = peers.get(m.src); if (p && !p.open) { p.fail?.(Object.assign(new Error('Room not found. Check the code.'), { away: true })); drop(p) } }
   }
   // host: opens a room, retries with a new code when one is taken
-  async function host(code) { role = 'host'; closed = false; tries = -1; for (let k = 0; k < 4; k++) { try { await broker(PREFIX + code.toLowerCase()); tries = 0; hostLine(code); return code } catch (e) { try { ws.close() } catch { } if (e.message !== 'taken') { hostLine(code); for (let q = 0; q < 50 && line && !line.up; q++) await new Promise(r => setTimeout(r, 100)); if (line?.up) { tries = 1; again(); return code } throw e } code = newCode() } } throw new Error('Could not open a room. Try again.') }
+  async function host(code, only = false) { role = 'host'; closed = false; tries = -1; for (let k = 0; k < 4; k++) { try { await broker(PREFIX + code.toLowerCase()); tries = 0; hostLine(code); return code } catch (e) { try { ws.close() } catch { } if (only && e.message === 'taken') throw e; if (e.message !== 'taken') { hostLine(code); for (let q = 0; q < 50 && line && !line.up; q++) await new Promise(r => setTimeout(r, 100)); if (line?.up) { tries = 1; again(); return code } throw e } code = newCode() } } throw new Error('Could not open a room. Try again.') }
   // guest: connects to the host of a room. A host who shares the link from a phone is often away for a moment, so it asks again for up to a minute
   const AWAY = 'The host is not there yet. Still trying.', away = t => Object.assign(new Error(t), { away: true })
-  async function join(code, say, stop) { const t = Date.now(); for (;;) { try { return await once(code, say) } catch (e) { if (!e.away || stop?.() || Date.now() - t > 55000) throw e; say?.(AWAY); await new Promise(r => setTimeout(r, 1200)); if (stop?.()) throw e } } }
+  async function join(code, say, stop, max = 55000) { const t = Date.now(); for (;;) { try { return await once(code, say, Math.min(14000, max)) } catch (e) { if (!e.away || stop?.() || Date.now() - t > max) throw e; say?.(AWAY); await new Promise(r => setTimeout(r, 1200)); if (stop?.()) throw e } } }
   // the direct line and the backup way are tried side by side. The direct one is faster, so it gets a head start of four seconds
-  async function once(code, say) {
+  async function once(code, say, lim) {
     role = 'guest'; closed = false; const hid = PREFIX + code.toLowerCase(), t0 = Date.now(), me = rnd(12).toLowerCase(); let direct = true, back = canRelay(), last = null, won = false, ok, no, first = null, ring = 0; const done = new Promise((a, b) => { ok = a; no = b })
-    const lost = (d, e) => { if (won) return; if (!last || e.away) last = e; if (d) direct = false; else back = false; if (!direct && !back) no(last) }, end = setTimeout(() => no(last || away('No answer from the room. Check the code, or ask the host to reopen it.')), 14000)
+    const lost = (d, e) => { if (won) return; if (!last || e.away) last = e; if (d) direct = false; else back = false; if (!direct && !back) no(last) }, end = setTimeout(() => no(last || away('No answer from the room. Check the code, or ask the host to reopen it.')), lim)
     const straight = async () => { await broker('sfguest-' + rnd(10).toLowerCase()); const cid = 'dc_' + rnd(10).toLowerCase(), p = first = peer(hid, cid); p.ok = () => { won = true; ok() }; p.fail = e => { if (e.away) say?.(AWAY); lost(true, e) }
       wire(p, p.pc.createDataChannel('r')); wire(p, p.pc.createDataChannel('u', { ordered: false, maxRetransmits: 0 })); const o = await p.pc.createOffer(); await p.pc.setLocalDescription(o)
       sig({ type: 'OFFER', payload: { sdp: { type: o.type, sdp: o.sdp }, type: 'data', connectionId: cid, metadata: null, label: cid, reliable: true, serialization: 'json', browser: 'chrome' }, dst: hid }) }
