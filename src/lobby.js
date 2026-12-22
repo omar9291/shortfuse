@@ -1,10 +1,12 @@
 // Who plays whom. Pure data, no screen, no network: the host changes it, everyone draws it.
 // A seat: { team, who, c, ready, name, tok }. who = null is a bot. who = 'l:k1' sits at this computer, 'r:<peer>:<device>' comes over the network.
 import { ROSTER } from './roster.js'
+import { LEVELS } from './bots.js'
 const N = ROSTER.length
 export const SIZES = [1, 2, 3], TIMES = [2, 3, 5]
 export function makeLobby(opts = {}) {
-  const L = { opts: { size: 2, minutes: 3, level: 0, ...opts }, seats: [] }, seat = team => ({ team, who: null, c: 0, ready: false, name: '', tok: '' })
+  if (opts.v !== 2) opts = { ...opts, v: 2, ...(opts.level >= 0 ? { level: opts.level + 1 } : {}) }   // saved rules from before the weakest bots existed
+  const L = { opts: { size: 2, minutes: 3, level: 1, ...opts }, seats: [] }, seat = team => ({ team, who: null, c: 0, ready: false, name: '', tok: '' })
   const used = (skip, c) => L.seats.some(s => s !== skip && s.c === c && s.who)
   // bots take whoever is free, so a match shows as many different characters as it has room for
   function bots() { const got = new Set(L.seats.filter(s => s.who).map(s => s.c)); for (const s of L.seats) { if (s.who) continue; if (got.has(s.c)) for (let k = 0; k < N; k++) { const c = (s.c + k) % N; if (!got.has(c)) { s.c = c; break } } got.add(s.c) } let n = 0; for (const s of order()) s.tag = 'P' + ++n; for (const s of L.seats) if (!s.who) { s.tag = 'BOT'; s.name = ''; s.ready = false } }
@@ -18,6 +20,7 @@ export function makeLobby(opts = {}) {
     leave(who, keepTok = false) { const s = of(who); if (!s) return false; s.who = null; s.ready = false; if (!keepTok) s.tok = ''; bots(); return true },
     // one button from one player. returns what happened, for sound and text
     act(who, a) { const s = of(who); if (!s) return ''
+      if (a === 'bots') { L.opts.level = (L.opts.level + 1) % LEVELS.length; return 'bots' }
       if (a === 'left' || a === 'right') { if (s.ready) return 'no'; s.c = (s.c + (a === 'left' ? N - 1 : 1)) % N; bots(); return 'char' }
       if (a === 'up' || a === 'down') { if (s.ready) return 'no'; const f = L.seats.find(q => q.team !== s.team && !q.who); if (!f) return 'no'; const c = f.c, n = f.n; Object.assign(f, { who: s.who, c: s.c, ready: false, name: s.name, tok: s.tok, n: s.n }); Object.assign(s, { who: null, c, ready: false, name: '', tok: '', n }); bots(); return 'team' }
       if (a === 'a') { if (!s.ready) { s.ready = true; return 'ready' } return L.allReady() ? 'start' : 'wait' }

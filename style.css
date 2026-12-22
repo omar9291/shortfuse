@@ -119,3 +119,4 @@ body.tch #tip{bottom:auto;top:max(74px,calc(13*var(--u)))}
 @media (prefers-reduced-motion:no-preference){#touch #tA.go{animation:go .5s ease-in-out infinite alternate}@keyframes go{to{box-shadow:0 0 0 5px var(--paper),0 0 0 13px var(--ink)}}}
 /* tablets and upright phones: the player cards are taller there, the buttons keep clear of them */
 @media (min-height:600px){#tA{bottom:calc(76px + var(--b))}#tB{bottom:calc(68px + var(--b))}#tT{bottom:calc(180px + var(--b))}#touch #stk{bottom:calc(80px + var(--b))}}
+@media (orientation:portrait){.lobby .opts{flex-wrap:wrap}.lobby .top{padding-right:12px}}@media (orientation:portrait) and (max-width:600px){.box{max-width:94vw}.acts{column-gap:64px}.seg{gap:6px}.seg button{min-width:44px;padding:0 .55em}}

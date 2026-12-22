@@ -7,6 +7,8 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v, hyp = Math.hypot, TAU = Ma
 export const dirOf = t => t ? -1 : 1
 export const wrap = a => { a = (a + Math.PI) % TAU; return a < 0 ? a + Math.PI : a - Math.PI }
 export const PERFECT = [.40, .54]          // shot release window in seconds after the press, centre is best
+export const PERFECT3 = [.43, .51]         // behind the line the green is little more than half as long
+export const perfectAt = dist => dist > C.three ? PERFECT3 : PERFECT
 export const SHOT_MAX = .78
 
 export function makeGame({ chars, teams, size = 2, minutes = 3, seed = 1, names = [] }) {
@@ -50,7 +52,7 @@ function score(S, p, kind, sup) {
   const B = S.B, r = rimOf(p.team), three = kind === 'three', pts = (three ? 3 : 2) + (sup ? 1 : 0); S.score[p.team] += pts; p.s.pts += pts
   if (kind === 'dunk' || kind === 'oop') p.s.dunk++; if (three) p.s.three++; if (sup) p.s.boom++
   const as = B.ast >= 0 && B.ast !== p.i && S.P[B.ast]?.team === p.team ? B.ast : -1; if (as >= 0) { S.P[as].s.ast++; boomUp(S, S.P[as], .16) }
-  if (!sup) boomUp(S, p, kind === 'oop' ? .34 : three ? .30 : kind === 'dunk' ? .24 : .18)
+  if (!sup) boomUp(S, p, kind === 'oop' ? .34 : three ? .20 : kind === 'dunk' ? .24 : .18)
   const buzzer = S.clock <= 0; ev(S, 'score', { p: p.i, kind, pts, sup: !!sup, as, team: p.team, x: r.x, y: r.y, z: 0, buzzer, poster: p.d?.poster ?? -1, dist: +(B.shot?.dist || 0).toFixed(1), bank: !!B.shot?.touched, score: [...S.score] })
   B.st = 'dead'; B.x = r.x; B.y = r.y - .3; B.z = 0; B.by = -1; B.shot = null; B.pass = null
   // the ball goes off at the rim: opponents close by get blown off their feet
@@ -63,16 +65,16 @@ function pause(S, recv, T) { S.phase = 'scored'; S.pt = 0; S.recv = recv; S.pT =
 // how likely a shot drops. q: release quality 0..1, contest 0..1
 export function shotChance(S, p, dist, q, contest) {
   const c = ROSTER[p.c], three = dist > C.three, far = Math.max(0, dist - C.three - (c.id === 'nana' ? 5 : 1.1))
-  let base = three ? .24 + .36 * c.shoot : .44 + .30 * c.shoot; base -= far * .075
-  const perfect = q >= 1, P = perfect ? Math.max(.90 - far * .05, .3) : base * (.42 + .62 * q)
-  return clamp(P - contest * (perfect ? .30 : .26), .03, .97)
+  let base = three ? .16 + .28 * c.shoot : .44 + .30 * c.shoot; base -= far * .075
+  const perfect = q >= 1, P = perfect ? three ? Math.max(.58 + .14 * c.shoot - far * .07, .2) : .90 : base * (.42 + .62 * q)   // a green three is no sure thing, the better shooter hits more
+  return clamp(P - contest * (three ? .36 : perfect ? .30 : .26), .03, .97)
 }
-export const quality = t => { const [a, b] = PERFECT; if (t >= a && t <= b) return 1; const e = t < a ? (a - t) / a : (t - b) / (SHOT_MAX - b); return clamp(.88 - e * .8, .05, .88) }
+export const quality = (t, [a, b] = PERFECT) => { if (t >= a && t <= b) return 1; const e = t < a ? (a - t) / a : (t - b) / (SHOT_MAX - b); return clamp(.88 - e * .8, .05, .88) }
 
 function release(S, p) {
-  const B = S.B, r = rimOf(p.team), dist = rimDist(p), sup = p.d?.sup, tap = p.d.held < .13; const q = tap ? .62 : quality(p.d.held)
+  const B = S.B, r = rimOf(p.team), dist = p.d.dist ?? rimDist(p), sup = p.d?.sup, tap = p.d.held < .13; const q = tap ? .62 : quality(p.d.held, perfectAt(dist))   // two or three: the spot of the take-off counts, the same that set the green
   let contest = 0; for (const o of S.P) if (o.team !== p.team && upright(o)) { const d = hyp(o.x - p.x, o.z - p.z); if (d < 2.0) contest = Math.max(contest, (1 - d / 2.0) * (o.st === 'jump' ? 1 : .55)) }
-  const good = rnd(S) < (sup ? .95 : shotChance(S, p, dist, q, contest)), x0 = p.x + Math.sin(p.a) * .25, z0 = p.z + Math.cos(p.a) * .25, y0 = p.y + reach(p)
+  const good = rnd(S) < (sup ? dist > C.three ? .70 : .95 : shotChance(S, p, dist, q, contest)), x0 = p.x + Math.sin(p.a) * .25, z0 = p.z + Math.cos(p.a) * .25, y0 = p.y + reach(p)
   let tx = r.x, tz = 0; if (!good) { const a = rnd(S) * TAU, m = q < .3 && !tap ? .55 + rnd(S) * .4 : C.rimR + rnd(S) * .10; tx += Math.cos(a) * m; tz += Math.sin(a) * m }
   const top = Math.max(r.y + .75, y0 + .45) + dist * (sup ? .34 : .17), vy = Math.sqrt(2 * C.g * (top - y0)), T = (vy + Math.sqrt(2 * C.g * (top - r.y))) / C.g
   loose(S, x0, y0, z0, (tx - x0) / T, vy, (tz - z0) / T); B.shot = { by: p.i, good, three: dist > C.three, sup: !!sup, t: 0, T, dist, q, touched: false, perfect: q >= 1 && !tap }
@@ -90,7 +92,7 @@ function pressShoot(S, p) {
   const d = rimDist(p), front = p.x * dirOf(p.team) < C.rimX - .1
   if (isLit(p) && d < 7.2 && front) return startDunk(S, p, true)
   if (d < dunkRange(p) && front) return startDunk(S, p, false)
-  set(p, 'shoot'); p.d = { held: 0, up: true, done: false, sup: isLit(p) }; p.vx *= .35; p.vz *= .35; faceTo(p, dirOf(p.team) * C.rimX, 0); ev(S, 'jump', { p: p.i, shot: 1, sup: p.d.sup })
+  set(p, 'shoot'); p.d = { held: 0, up: true, done: false, sup: isLit(p), dist: d }; p.vx *= .35; p.vz *= .35; faceTo(p, dirOf(p.team) * C.rimX, 0); ev(S, 'jump', { p: p.i, shot: 1, sup: p.d.sup })
 }
 export function mateFor(S, p, ix, iz) {
   let best = null, bs = -9; const l = hyp(ix, iz), fx = l > .3 ? ix / l : Math.sin(p.a), fz = l > .3 ? iz / l : Math.cos(p.a)
@@ -135,7 +137,7 @@ function stepPlayer(S, p, inp) {
       else if (Bt && p.cd <= 0) pressB(S, p, inp)
       p.hold += DT; break
     case 'shoot': {
-      p.turbo = false; p.vx *= .93; p.vz *= .93; const d = p.d; const T = .84, s = p.t / T; p.y = Math.max(0, 4 * .52 * s * (1 - s)); if (d.up) { d.held += DT; if (!inp.a) { d.up = false; d.held = Math.max(0, d.held - (inp.lag || 0)) } }   // lag: a phone pad reports the release a moment late
+      p.turbo = false; p.vx *= .93; p.vz *= .93; const d = p.d; const T = .84, s = p.t / T; p.y = Math.max(0, 4 * .52 * s * (1 - s)); if (d.up) { d.held += DT; if (!inp.a) { d.up = false; d.held = inp.h > 0 ? Math.min(inp.h, SHOT_MAX) : Math.max(0, d.held - (inp.lag || 0)) } }   // lag: a phone pad reports the release a moment late. h: a guest at home measures the press on the own screen
       if (!d.done) { const tap = !d.up && d.held < .13; if (has && ((!d.up && !tap) || (tap && p.t > .36) || d.held >= SHOT_MAX - .02)) release(S, p); if (!has) d.done = true }
       if (s >= 1) { p.y = 0; set(p, 'free') } break }
     case 'dunk': case 'oop': {
@@ -231,5 +233,5 @@ function finish(S) {
 
 // compact picture of the match for online guests
 const r3 = v => Math.round(v * 1000) / 1000
-export function pack(S) { const B = S.B; return { k: S.tick, ph: S.phase, pt: r3(S.pt), c: r3(S.clock), s: S.score, su: S.sudden ? 1 : 0, w: S.winner, b: [B.st, r3(B.x), r3(B.y), r3(B.z), B.by, r3(B.fuse), B.team, B.shot?.sup ? 1 : 0, r3(B.vx), r3(B.vy), r3(B.vz), B.pass?.mortar ? 1 : 0], p: S.P.map(p => [r3(p.x), r3(p.y), r3(p.z), r3(p.a), p.st, r3(p.t), r3(p.vx), r3(p.vz), r3(p.sta), r3(p.boom), p.turbo ? 1 : 0, p.d ? [r3(p.d.T || 0), p.d.style || '', p.d.sup ? 1 : 0, r3(p.d.held || 0), p.d.done ? 1 : 0] : 0, r3(p.soot), r3(p.imm)]) } }
-export function unpack(S, m) { S.tick = m.k; S.phase = m.ph; S.pt = m.pt; S.clock = m.c; S.score = m.s; S.sudden = !!m.su; S.winner = m.w; const B = S.B, b = m.b;[B.st, B.x, B.y, B.z, B.by, B.fuse, B.team] = b; B.shot = b[7] ? { sup: true } : null; B.vx = b[8]; B.vy = b[9]; B.vz = b[10]; B.pass = b[11] ? { mortar: true } : null; m.p.forEach((a, i) => { const p = S.P[i];[p.x, p.y, p.z, p.a, p.st, p.t, p.vx, p.vz, p.sta, p.boom] = a; p.turbo = !!a[10]; p.d = a[11] ? { T: a[11][0], style: a[11][1], sup: !!a[11][2], held: a[11][3], done: !!a[11][4] } : null; p.soot = a[12]; p.imm = a[13] }) }
+export function pack(S) { const B = S.B; return { k: S.tick, ph: S.phase, pt: r3(S.pt), c: r3(S.clock), s: S.score, su: S.sudden ? 1 : 0, w: S.winner, b: [B.st, r3(B.x), r3(B.y), r3(B.z), B.by, r3(B.fuse), B.team, B.shot?.sup ? 1 : 0, r3(B.vx), r3(B.vy), r3(B.vz), B.pass?.mortar ? 1 : 0], p: S.P.map(p => [r3(p.x), r3(p.y), r3(p.z), r3(p.a), p.st, r3(p.t), r3(p.vx), r3(p.vz), r3(p.sta), r3(p.boom), p.turbo ? 1 : 0, p.d ? [r3(p.d.T || 0), p.d.style || '', p.d.sup ? 1 : 0, r3(p.d.held || 0), p.d.done ? 1 : 0, p.d.dist > C.three ? 1 : 0] : 0, r3(p.soot), r3(p.imm)]) } }
+export function unpack(S, m) { S.tick = m.k; S.phase = m.ph; S.pt = m.pt; S.clock = m.c; S.score = m.s; S.sudden = !!m.su; S.winner = m.w; const B = S.B, b = m.b;[B.st, B.x, B.y, B.z, B.by, B.fuse, B.team] = b; B.shot = b[7] ? { sup: true } : null; B.vx = b[8]; B.vy = b[9]; B.vz = b[10]; B.pass = b[11] ? { mortar: true } : null; m.p.forEach((a, i) => { const p = S.P[i];[p.x, p.y, p.z, p.a, p.st, p.t, p.vx, p.vz, p.sta, p.boom] = a; p.turbo = !!a[10]; p.d = a[11] ? { T: a[11][0], style: a[11][1], sup: !!a[11][2], held: a[11][3], done: !!a[11][4], dist: a[11][5] ? 7 : 0 } : null; p.soot = a[12]; p.imm = a[13] }) }
