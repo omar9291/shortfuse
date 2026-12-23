@@ -32,6 +32,6 @@ export function makeLobby(opts = {}) {
     set(k, v) { if (k === 'size') return resize(v); L.opts[k] = v; return [] },
     state: () => ({ opts: L.opts, seats: L.seats.map(s => ({ team: s.team, who: s.who, c: s.c, ready: s.ready, name: s.name, tag: s.tag, p: s.p })) }),
     load(st) { Object.assign(L.opts, st.opts); L.seats = st.seats },
-    cfg: (seed, map) => ({ map, chars: L.seats.map(s => s.c), teams: L.seats.map(s => s.team), size: L.opts.size, minutes: L.opts.minutes, level: L.opts.level, seed, names: L.seats.map(s => s.name), tags: L.seats.map(s => s.tag), who: L.seats.map(s => s.who) }),
+    cfg: (seed, map) => ({ map, chars: L.seats.map(s => s.c), teams: L.seats.map(s => s.team), size: L.opts.size, minutes: L.opts.minutes, level: L.opts.level, seed, names: L.seats.map(s => s.name), tags: L.seats.map(s => s.tag), who: L.seats.map(s => s.who), eq: L.seats.map(s => s.who && s.p?.e || null), elo: L.seats.map(s => s.who && s.p?.q?.[1] || 0) }),
   })
 }

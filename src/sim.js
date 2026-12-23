@@ -1,9 +1,10 @@
 // The rules. Pure numbers, no three.js, fixed 60 steps a second. Runs in the browser and in Node for bot tests.
 // x: court length, y: up, z: toward the camera. Team 0 attacks +x, team 1 attacks -x. Facing a: (sin a, cos a).
 import { ROSTER } from './roster.js'
+import { itemOf } from './items.js'
 export const DT = 1 / 60
 export const C = { hx: 11.2, hz: 6.0, rimX: 9.5, rimY: 3.05, rimR: .30, bx: 9.95, bw: .98, by0: 2.92, by1: 4.10, three: 5.9, g: 19, ballR: .165, fuse: 14 }
-const clamp = (v, a, b) => v < a ? a : v > b ? b : v, hyp = Math.hypot, TAU = Math.PI * 2
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v, hyp = Math.hypot, TAU = Math.PI * 2, styleOf = id => itemOf(id)?.style || ''     // a dunk somebody bought only looks different
 export const dirOf = t => t ? -1 : 1
 export const wrap = a => { a = (a + Math.PI) % TAU; return a < 0 ? a + Math.PI : a - Math.PI }
 export const PERFECT = [.40, .54]          // shot release window in seconds after the press, centre is best
@@ -11,9 +12,9 @@ export const PERFECT3 = [.43, .51]         // behind the line the green is littl
 export const perfectAt = dist => dist > C.three ? PERFECT3 : PERFECT
 export const SHOT_MAX = .78
 
-export function makeGame({ chars, teams, size = 2, minutes = 3, seed = 1, names = [] }) {
+export function makeGame({ chars, teams, size = 2, minutes = 3, seed = 1, names = [], eq = [] }) {
   const S = { seed: seed >>> 0 || 1, tick: 0, phase: 'intro', pt: 0, clock: minutes * 60, score: [0, 0], sudden: false, minutes, size, ev: [], evn: 0, lastTeam: -1, P: [], B: null, winner: -1, buzzer: false }
-  chars.forEach((c, i) => S.P.push({ i, c, team: teams[i], name: names[i] || ROSTER[c].name, x: 0, y: 0, z: 0, vx: 0, vz: 0, vy: 0, a: 0, st: 'free', t: 0, sta: 1, turbo: false, boom: 0, cd: 0, imm: 0, nog: 0, h: ROSTER[c].h, pa: false, pb: false, d: null, hold: 0, soot: 0, call: 0,
+  chars.forEach((c, i) => S.P.push({ i, c, team: teams[i], name: names[i] || ROSTER[c].name, style: styleOf(eq[i]?.d), x: 0, y: 0, z: 0, vx: 0, vz: 0, vy: 0, a: 0, st: 'free', t: 0, sta: 1, turbo: false, boom: 0, cd: 0, imm: 0, nog: 0, h: ROSTER[c].h, pa: false, pb: false, d: null, hold: 0, soot: 0, call: 0,
     s: { pts: 0, dunk: 0, three: 0, steal: 0, block: 0, ast: 0, boom: 0, shove: 0, fuse: 0, down: 0 } }))
   S.B = { st: 'air', x: 0, y: 7.2, z: 0, vx: 0, vy: 0, vz: 0, by: -1, last: -1, fuse: C.fuse, team: -1, shot: null, pass: null, safe: 0, spin: 0, ast: -1 }
   spots(S, -1); return S
@@ -82,7 +83,7 @@ function release(S, p) {
 }
 
 function startDunk(S, p, sup) {
-  const d = rimDist(p), s = dirOf(p.team), side = p.z / Math.max(d, .5); set(p, 'dunk'); p.d = { x0: p.x, z0: p.z, x1: s * (C.rimX - .62), z1: clamp(side * .32, -.3, .3), T: (sup ? .72 : .46) + d * (sup ? .062 : .066), y1: C.rimY + .28 - reach(p) + .12, hop: (sup ? 1.35 : .42) + d * .07, sup, poster: -1, tried: 0, style: sup ? 'super' : ROSTER[p.c].style, dist: d }
+  const d = rimDist(p), s = dirOf(p.team), side = p.z / Math.max(d, .5); set(p, 'dunk'); p.d = { x0: p.x, z0: p.z, x1: s * (C.rimX - .62), z1: clamp(side * .32, -.3, .3), T: (sup ? .72 : .46) + d * (sup ? .062 : .066), y1: C.rimY + .28 - reach(p) + .12, hop: (sup ? 1.35 : .42) + d * .07, sup, poster: -1, tried: 0, style: sup ? 'super' : p.style || ROSTER[p.c].style, dist: d }
   p.vx = p.vz = 0; faceTo(p, s * C.rimX, 0); if (sup) p.boom = 0; ev(S, 'dunkup', { p: p.i, sup: !!sup, T: p.d.T })
 }
 export const dunkRange = p => ROSTER[p.c].dunk * (p.turbo ? 1.22 : 1)

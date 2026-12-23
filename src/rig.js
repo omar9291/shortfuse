@@ -5,13 +5,11 @@ import * as THREE from 'three'
 import { ROSTER } from './roster.js'
 import { TEAM, toyMaterial, tex, asset, loadBin } from './look.js'
 import { C } from './sim.js'
+import { clamp, lerp, ss, wrap, back, hip, hr, sr, cr, nr, HL, HR, PL, PR, FX, CU, FL, FR, FP, EL, SH, BW, OL, OR, BY, AIR, FY, LK, GW, PV, N, v3, v2, mix } from './pose.js'
+import { MOVES } from './moves.js'
+import { DUNKS } from './dunks.js'
 const V3 = THREE.Vector3, Q4 = THREE.Quaternion, M4 = THREE.Matrix4, PI = Math.PI, TAU = PI * 2, sin = Math.sin, cos = Math.cos
-export const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t, ss = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x) }, wrap = a => { a = (a + PI) % TAU; return a < 0 ? a + PI : a - PI }
-const back = (x, k = 1.7) => { x = clamp(x, 0, 1) - 1; return 1 + x * x * ((k + 1) * x + k) }
-// pose slots
-const hip = 0, hr = 3, sr = 6, cr = 9, nr = 12, HL = 15, HR = 18, PL = 21, PR = 24, FX = 27, CU = 29, FL = 31, FR = 34, FP = 37, EL = 39, SH = 41, BW = 43, OL = 45, OR = 48, BY = 51, AIR = 52, FY = 53, LK = 55, GW = 57, PV = 59, N = 60
-const v3 = (T, k, x, y, z) => { T[k] = x; T[k + 1] = y; T[k + 2] = z }, v2 = (T, k, a, b) => { T[k] = a; T[k + 1] = b }
-const mix = (T, A, B, w) => { for (let i = 0; i < N; i++)T[i] = A[i] + (B[i] - A[i]) * w }
+export { clamp, lerp, ss, wrap }
 const cache = new Map()
 async function load(id) {
   if (!cache.has(id)) cache.set(id, (async () => { const [g, col, nrm, orm, meta] = await Promise.all([loadBin(id), tex(id + '_col.webp', { srgb: true }), tex(id + '_nrm.webp'), tex(id + '_orm.webp'), fetch(asset(id + '.json')).then(r => r.json())]); return { geo: g.meshes[0].geo, joints: g.joints, maps: { col, nrm, orm }, meta } })())
@@ -49,6 +47,8 @@ export class Rig {
     this.fc = { mw: 1, mh: 1, br: 0, ba: 0, lid: 0, jaw: 0 }; this.handW = { L: new V3(), R: new V3() }; this.headW = new V3(); this.chestW = new V3(); this.faceT = 0; return this
   }
   dispose() { this.mat.dispose(); this.mesh.skeleton.dispose(); this.face?.dispose() }
+  // turns the whole body around its middle, for moves and dunks
+  turn(x, y, z) { eul(this.bt, x, y, z) }
   setMood(m, t = 1) { this.mood = m; this.moodT = t }
 
   // ------------------------------------------------------------------ pose library. All write into T
@@ -98,6 +98,7 @@ export class Rig {
       else if (sty === 'behind') { const a = ss(.10, .42, u), b = ss(.42, .80, u); v3(T, FL, .05, .95 * w, .85 * w); v3(T, FR, .06, .20, -.60 * w); if (u < .44) { v3(T, HR, lerp(.35, -.55, a), lerp(-.3, -.88, a), lerp(.6, .40, a)); v3(T, HL, .0, -.8, .55); bhand = 'R' } else { bhand = 'L'; key += '2'; v3(T, HL, lerp(-.1, .28, b), lerp(-.85, .90, b), lerp(.45, -.42, ss(0, .7, b))); v3(T, HR, .85, .1, .2); grip(T, 0, sl, X_.rim.x + .02, X_.rim.y + .16, X_.rim.z - .10) } T[sr] = .25 * w; q1.setFromAxisAngle(Y, -ss(.35, .8, u) * TAU); this.bt.copy(q1) }
       else if (sty === 'tomahawk') { const c = ss(.12, .5, u) * (1 - sl); v3(T, HR, .22, lerp(.4, .72, c), lerp(.4, -.66, c)); T[EL + 1] = .7; v3(T, HL, 1.0, .28 + sin(u * 26) * .3 * w, -.15); T[sr] = -.40 * c + .40 * sl; T[cr] = -.34 * c + .25 * sl; T[nr] = .15 * c - .2; v3(T, FL, .14, .55 * w, -.80 * w); v3(T, FR, .26, .85 * w, -.85 * w); slam(T, false, sl) }
       else if (sty === 'heli') { q1.setFromAxisAngle(Y, ss(.06, .80, u) * TAU * 3); this.bt.copy(q1); v3(T, HL, 1.0, .05, 0); v3(T, HR, 1.0, .15, 0); v3(T, PR, 0, 1, 0); v3(T, PL, 0, -1, 0); v3(T, FL, .65 * w, .35 * w, 0); v3(T, FR, .65 * w, .35 * w, 0); slam(T, false, sl) }
+      else if (DUNKS[sty]) bhand = DUNKS[sty](T, { u, w, sl, rig: this, slam: (both, k) => slam(T, both, k), turn: (x, y, z) => this.turn(x, y, z) }) || 'both2'
     } else if (st === 'hang') {
       this.base(T); this.rate = 24; T[AIR] = 1; const sw = sin(t * 8.5) * Math.exp(-t * 1.1), rim = X_.rim, dz = this.meta.headR + .10, ln = this.La * 1.12, top = J['uarm.L'].y + Math.sqrt(Math.max(.05, ln * ln - dz * dz)); T[PV] = top - this.H; q1.setFromAxisAngle(X, -.75 * sw - .12); this.bt.copy(q1); T[BY] = rim.y + .03 - top; T[hip + 2] = (rim.z - C.rimR - .02 - dz) / this.H
       grip(T, 0, 1, rim.x + .15, rim.y + .02, rim.z - C.rimR - .02); grip(T, 1, 1, rim.x - .15, rim.y + .02, rim.z - C.rimR - .02); v3(T, PL, 0, -.4, 1); v3(T, PR, 0, -.4, 1); v2(T, FX, .9, .9); v2(T, CU, 1.4, 1.4); v3(T, FL, .22, .62, .30 + .3 * sw); v3(T, FR, .22, .50, .02 + .3 * sw); v2(T, FP, .5, .5); T[nr] = -.15; bhand = 'none'
@@ -118,7 +119,7 @@ export class Rig {
   }
   // signature moves: celebrations, menu poses
   act(T, a, t) {
-    this.idle(T, t); const b = t * 2.1 * TAU / 2, bt = Math.abs(sin(b)), id = this.c.id
+    this.idle(T, t); const M = MOVES[a]; if (M) return M.pose(T, t, M.T ? clamp(t / M.T, 0, 1) : 0, this); const b = t * 2.1 * TAU / 2, bt = Math.abs(sin(b)), id = this.c.id
     if (a === 'team') { v3(T, HL, .25, .95 - bt * .15, .1); v3(T, HR, .25, .95 - bt * .15, .1); v2(T, CU, 1.4, 1.4); T[hip + 1] = -.10 * (1 - bt); T[sr] = -.08; T[hip] = sin(b) * .04; v3(T, PL, -.3, 0, 1); v3(T, PR, -.3, 0, 1); return }
     if (a === 'sad') { T[nr] = .46; T[sr] = .30; T[cr] = .12; T[hip + 1] = -.10; T[nr + 1] = sin(t * 2.6) * .30; v3(T, HL, .18, -.97, .16); v3(T, HR, .18, -.97, .16); T[SH] = T[SH + 1] = -.04; return }
     if (a === 'pick') { const k = back(t / .35, 2.4); T[hip + 1] = -.1 * (1 - k); T[sr] = -.10 * k }
@@ -197,8 +198,9 @@ export class Rig {
     a1.copy(pole).addScaledVector(D0, -pole.dot(D0)); if (a1.lengthSq() < 1e-5) a1.set(0, 0, 1).addScaledVector(D0, -D0.z); a1.normalize(); const ca = clamp((lu * lu + d * d - lf * lf) / (2 * lu * d), -1, 1), sa = Math.sqrt(Math.max(0, 1 - ca * ca)); lo.p.copy(up.p).addScaledVector(D0, lu * ca).addScaledVector(a1, lu * sa); E0.copy(up.p).addScaledVector(D0, d)
     a2.crossVectors(D0, a1).normalize(); a3.copy(lo.p).sub(up.p).normalize(); basisQ(up.q, a3, a2).multiply(L.iu); a3.copy(E0).sub(lo.p).normalize(); basisQ(lo.q, a3, a2).multiply(L.jf); up.s = k; up.ax = L.u; lo.s = k; lo.ax = L.f
   }
+  moodOf(X_) { const m = MOVES[X_.act]?.mood; return (typeof m === 'function' ? m(X_.actT) : m) || 'happy' }
   faces(dt, p, X_) {
-    this.moodT -= dt; if (this.moodT <= 0) this.mood = 'ok'; let m = this.mood; if (m === 'ok') m = p.st === 'down' ? 'dizzy' : ['dunk', 'oop', 'hang', 'shove'].includes(p.st) ? 'roar' : X_.slump || X_.act === 'sad' ? 'sad' : X_.act ? 'happy' : X_.hot > .45 ? 'panic' : p.turbo || p.st === 'lunge' || p.st === 'jump' ? 'try' : 'ok'
+    this.moodT -= dt; if (this.moodT <= 0) this.mood = 'ok'; let m = this.mood; if (m === 'ok') m = p.st === 'down' ? 'dizzy' : ['dunk', 'oop', 'hang', 'shove'].includes(p.st) ? 'roar' : X_.slump || X_.act === 'sad' ? 'sad' : X_.act ? this.moodOf(X_) : X_.hot > .45 ? 'panic' : p.turbo || p.st === 'lunge' || p.st === 'jump' ? 'try' : 'ok'
     this.blinkT -= dt; if (this.blinkT < 0) { this.blinkT = 1.6 + Math.random() * 3.4; this.blink = 1 } this.blink = Math.max(0, this.blink - dt * 7.5); const bl = sin(clamp(this.blink, 0, 1) * PI)
     //          mouth w,h  brow up, brow angle(+ angry), lid, jaw
     const M = { ok: [1, .85, 0, .05, 0, .06], happy: [1.12, 1.35, .22, -.12, 0, .32], roar: [1.1, 1.75, .05, .42, .05, .55], sad: [.72, .45, -.05, -.42, .42, .02], panic: [.85, 1.5, .5, -.35, -.2, .4], try: [1.0, .75, -.1, .34, .12, .14], dizzy: [.8, 1.2, .3, -.25, .35, .3], shock: [.7, 1.8, .6, -.2, -.25, .5] }[m] || [1, 1, 0, 0, 0, 0], F = this.fc, k = Math.min(1, dt * 16)

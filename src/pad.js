@@ -37,4 +37,4 @@ function rel() { T.a = T.b = T.t = 0; id = -1; T.x = T.z = 0; kn.style.transform
 let ls = 0; function send(edge) { const t = performance.now(); if (B.dataset.s !== 'play' || !net || t - ls < (edge ? 6 : 30)) return; ls = t; net.send(0, { k: 'i', m, i: [['pad', +T.x.toFixed(2), +T.z.toFixed(2), T.a | T.b << 1 | T.t << 2]] }, true) }
 setInterval(() => send(false), 33); setInterval(() => { if (net && !said && !conn) hi(); if (!net || !my) return; net.send(0, { k: 'ping', t: performance.now(), r: Math.round(rtt) }); if (performance.now() - at > 8000 && !document.hidden && !conn && B.dataset.s !== 'wait') { tries = 0; lost() } }, 1000)
 document.addEventListener('contextmenu', e => e.preventDefault()); document.addEventListener('touchmove', e => { if (B.dataset.s === 'play') e.preventDefault() }, { passive: false })
-window.__ready = true; window.PAD = { get s() { return B.dataset.s }, T }
+window.__ready = true; window.PAD = { get s() { return B.dataset.s }, T, acc }
