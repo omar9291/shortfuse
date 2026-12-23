@@ -61,6 +61,23 @@ export function makeAudio(ctx) {
     pick: i => { const x = 0, w = 1; const n = ['volt', 'ice', 'static', 'ink', 'fire', 'bloom'], k = ROSTER[i]?.fx; if (k === 'fire') crow(0, .16); else if (n.includes(k)) FX[k](x, w, .22) },
     count: n => { thump(0, .7, 140); bell(0, n ? 523 : 1047, .34, n ? .5 : 1.2) }, horn: () => { for (const f of [185, 233, 277]) { tone(f, .3, .22, { type: 'sawtooth', h: .65, a: .02, wet: .4 }) } noise(.8, .10, { f: 700, q: 1.5, a: .03 }) },
   }
+  // emotes: short and quiet, somebody will press it all evening. vox is a small voice, a buzz through two vowel filters
+  const vox = (f0, f1, d, v, at = 0, F = [760, 1250], wob = 0) => { const t = now() + at, p = pan(0, .12), o = ctx.createOscillator(), g = G(0); o.type = 'sawtooth'; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + d); if (wob) { const l = ctx.createOscillator(), a = G(f0 * .05); l.frequency.value = wob; l.connect(a); a.connect(o.frequency); l.start(t); l.stop(t + d + .05) } env(g, t, Math.min(.03, d * .25), d * .55, v, d * .2); F.forEach((f, i) => { const b = ctx.createBiquadFilter(), k = G(i ? .55 : 1); b.type = 'bandpass'; b.frequency.value = f; b.Q.value = 4; o.connect(b); b.connect(k); k.connect(g) }); g.connect(p); o.start(t); o.stop(t + d + .05) }
+  const plop = (v = 1) => { tone(330, .06, .15 * v, { type: 'triangle', to: 760, a: .003 }); noise(.02, .10 * v, { f: 2200, a: .001 }) }
+  const EMO = {
+    e_haha: () => [[300, 235], [285, 220], [265, 200], [235, 165]].forEach(([a, b], i) => { noise(.05, .05, { f: 1500, at: i * .13, a: .01 }); vox(a, b, .11, .34, .02 + i * .13) }),
+    e_cry: () => { vox(520, 390, .34, .22, 0, [360, 820], 9); vox(480, 300, .52, .22, .40, [360, 820], 8) },
+    e_zzz: () => { rasp(.34, .36, { f: 420, to: 760, q: 1.2, r: 34, rto: 25, a: .12, h: .1 }); tone(1150, .42, .045, { to: 620, at: .66, a: .06 }) },
+    e_cluck: () => { [0, .15, .27].forEach((t, i) => vox(430 + i * 25, 300, .07, .34, t, [900, 1900])); vox(520, 900, .13, .30, .42, [1050, 2300]); vox(900, 560, .20, .30, .54, [1100, 2400]) },
+    e_nice: () => { [0, .17, .34, .47].forEach((t, i) => { noise(.05, .46, { f: 1400 + i * 60, q: 1.3, at: t, a: .001, wet: .15 }); noise(.035, .28, { f: 2400, q: 1.6, at: t + .008, a: .001 }) }) },
+    e_shh: () => noise(.34, .085, { type: 'highpass', f: 2800, to: 3800, a: .07, h: .22 }),
+    e_tick: () => [0, .30, .60, .90].forEach((t, i) => { tone(i % 2 ? 940 : 1260, .045, .20, { type: 'triangle', at: t, a: .001 }); noise(.012, .16, { f: 3200, q: 1.4, at: t, a: .001 }) }),
+    e_fire: () => { noise(.42, .22, { f: 480, to: 1500, q: .7, a: .10, h: .06 }); crackle(0, .55, .16, 9, .14, 1800, 5200) },
+    e_salute: () => { [0, .09, .18].forEach(t => noise(.035, .15, { f: 1900, q: .8, at: t, a: .001 })); tone(392, .10, .12, { type: 'square', at: .28, a: .006 }); tone(523, .26, .12, { type: 'square', at: .40, a: .006 }) },
+    e_palm: () => { noise(.05, .34, { f: 1100, q: .8, a: .001 }); vox(230, 150, .30, .20, .16, [420, 900]) },
+    e_chef: () => { noise(.03, .16, { f: 1500, q: 2, a: .001 }); tone(520, .06, .13, { type: 'triangle', to: 1400, at: .02, a: .004 }); tone(1568, .30, .07, { at: .16 }); tone(2093, .30, .05, { at: .22 }) },
+  }
+  S.emote = id => (EMO[id] || plop)()
   const T0 = {}; const gate = (k, d) => { const t = now(); if (t - (T0[k] ?? -9) < d) return true; T0[k] = t; return false }
   function event(e, St, local = []) {
     const p = St.P[e.p], x = e.x ?? p?.x ?? 0, me = local.includes(e.p) ? 1 : .72

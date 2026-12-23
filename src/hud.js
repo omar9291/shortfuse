@@ -11,8 +11,10 @@ export function makeHud(V, input) {
   const fi = el('i', '', fz), fb = el('b', '', fz), pool = Array.from({ length: 12 }, () => ({ e: el('div', 'pp', pops), t: 9, T: 1 })), pt = {}; let cards = [], tg = [], meta = null, cd = 0, pick = 0, count = ''
   const H = { local: [], tips: true }
   H.setup = (S, m) => { meta = m; cr.textContent = cb.textContent = tags.textContent = call.textContent = ''; for (const q of [cr, cb]) q.classList.toggle('n3', S.P.length > 4); cards = S.P.map((p, i) => { const e = el('div', 'card', p.team ? cb : cr), im = el('img', '', e); im.src = m.pics[p.c][p.team]; im.alt = ''; const x = el('div', 'tx', e), n = el('b', '', x); n.textContent = S.P.length > 4 && innerHeight < 461 ? p.name.replace(/^(EL|BIG) | (NINE|VOLT|INK)$/, '') : p.name; if (p.name.length > 9) n.className = 'lng'; const b = el('div', 'bm', x), f = el('i', '', b); if (m.human[i]) { const t = el('span', 'tg', e); t.textContent = m.tags[i] } return { e, f } })
-    tg = S.P.map((p, i) => { if (!m.human[i]) return null; const t = el('div', 'tag ' + (p.team ? 'b' : 'r'), tags); t.textContent = m.names[i] || m.tags[i]; return t }); for (const p of pool) { p.t = 9; p.e.style.opacity = 0 } count = ''; hud.hidden = false; tip.style.opacity = 0; tk = '' }
+    tg = S.P.map((p, i) => { if (!m.human[i]) return null; const t = el('div', 'tag ' + (p.team ? 'b' : 'r'), tags); t.textContent = m.names[i] || m.tags[i]; return t }); for (const p of pool) { p.t = 9; p.e.style.opacity = 0 } count = ''; hud.hidden = false; tip.style.opacity = 0; tk = ''; H.begin?.() }
   H.hide = () => { hud.hidden = true }
+  // emoteui.js hangs its bubbles in here: begin and after are called with every new match and every frame, tagW is the width of a name
+  H.tagW = i => tg[i]?._wd || 0
   H.pop = (s, x, y, z, c = '#fff1d6', T = 1) => { const p = pool.reduce((a, b) => b.t / b.T > a.t / a.T ? b : a); Object.assign(p, { t: 0, T, x, y, z }); p.e.textContent = s; p.e.style.setProperty('--c', c) }
   H.call = (s, sub = '', c = '#fff1d6', T = 1.5) => { call.textContent = ''; const d = el('div', '', call); d.textContent = s; d.style.setProperty('--c', c); d.style.setProperty('--T', T + 's'); if (sub) el('small', '', d).textContent = sub; cd = T }
   const who = (S, i) => S.P[i].name
@@ -45,6 +47,6 @@ export function makeHud(V, input) {
     for (const p of pool) { if (p.t >= p.T) { if (p.on) { p.on = false; p.e.style.opacity = 0 } continue } p.t += dt; p.on = true; const k = p.t / p.T; V.project(p.x, p.y + k * .7, p.z, pt); const s = k < .12 ? .6 + k / .12 * .55 : 1.15 - Math.min(1, (k - .12) / .15) * .15; p.e.style.transform = `translate(${pt.x.toFixed(1)}px,${pt.y.toFixed(1)}px) translate(-50%,-50%) scale(${s.toFixed(3)})`; p.e.style.opacity = pt.ok ? k > .75 ? (1 - k) * 4 : 1 : 0 }
     if (cd > 0) { cd -= dt; if (cd <= 0) call.textContent = '' }
     if (S.phase === 'intro') { const n = S.pt < .35 ? '' : String(Math.max(1, Math.ceil(3.2 - S.pt - .02))); if (n !== count && n && n <= '3') { count = n; H.call(n, '', '#fff1d6', .95); H.onCount?.(+n) } }
-    tips(S, dt) }
+    tips(S, dt); H.after?.(S, dt) }
   return H
 }

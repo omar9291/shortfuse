@@ -71,11 +71,14 @@ const lineRef = []
 // ------------------------------------------------------------------ emotes and what everybody wears
 const cheerOf = o => o?.w && MOVES[o.w] ? o.w : 'sig', wearOf = c => { c.eq = c.chars.map((_, i) => c.who?.[i] && c.eq?.[i] ? readOutfit(c.eq[i]) : null); c.elo = c.chars.map((_, i) => clamp(+c.elo?.[i] || 0, 0, 9999)); return c }
 // the host decides: one emote every 1.4 seconds for each player, everybody sees it
-const emT = new Map(); function hostEmote(w, slot) { const t = now(); if (!w || t - (emT.get(w) || -9e9) < 1400) return; const id = (A.mode === 'match' ? readOutfit(A.cfg.eq?.[A.cfg.who.indexOf(w)]) : readOutfit(A.L.of(w)?.p?.e)).e[clamp(slot | 0, 0, SLOTS - 1)]; if (!id || !MOVES[id]) return
+const emT = new Map(), emotesOf = w => readOutfit(A.mode === 'match' ? A.cfg.eq?.[A.cfg.who.indexOf(w)] : A.L.of(w)?.p?.e).e; function hostEmote(w, slot) { const t = now(); if (!w || t - (emT.get(w) || -9e9) < 1400) return; const id = emotesOf(w)[clamp(slot | 0, 0, SLOTS - 1)]; if (!id || !MOVES[id]) return
   if (A.mode === 'match') { const i = A.cfg.who.indexOf(w); if (i < 0 || !A.S || A.paused) return; emT.set(w, t); (A.emq ||= []).push({ k: 'emote', p: i, id }) } else if (A.mode === 'lobby') { const i = A.L.seats.findIndex(s => s.who === w); if (i < 0) return; emT.set(w, t); others({ k: 'em', i, id }); lobbyEmote(i, id) } }
-function lobbyEmote(i, id) { if (A.mode !== 'lobby' || itemOf(id)?.k !== 'e' || !MOVES[id] || !A.L.seats[i]) return; V.lineAct(i, id, MOVES[id].T || 2.4); U.lobbyEmote?.(i, id); au.ui('emote', id) }
+function lobbyEmote(i, id) { if (A.mode !== 'lobby' || itemOf(id)?.k !== 'e' || !MOVES[id] || !A.L.seats[i]) return; V.lineAct(i, id, MOVES[id].T || 2.4); U.lobbyEmote?.(i, id, lineRef[i]); au.ui('emote', id) }
+// who talks when this device does: its own player, or the only one who sits at this computer
+const mouth = d => { const l = (A.mode === 'match' ? A.cfg?.who || [] : A.L.seats.map(s => s.who)).filter(isL); return l.includes(whoOf(d)) ? whoOf(d) : l.length === 1 ? l[0] : '' }
 // slot 0 to 3 of the player on this device
-function emote(d, slot) { const w = A.mode === 'match' ? A.cfg?.who?.find(q => q === whoOf(d)) || A.cfg?.who?.find(isL) : A.L.of(whoOf(d))?.who || A.L.seats.find(s => isL(s.who))?.who; if (!w) return; if (A.guest) A.net?.send(0, { k: 'em', d: devOf(w), s: slot }); else hostEmote(w, slot) }
+function emote(d, slot) { if (A.mode !== 'match' && A.mode !== 'lobby' || U.hasPanel()) return; const w = mouth(d); if (!w) return; if (A.guest) A.net?.send(0, { k: 'em', d: devOf(w), s: slot }); else hostEmote(w, slot) }
+emote.of = d => { const w = mouth(d); return w ? emotesOf(w).map(id => MOVES[id] ? id : '') : [] }
 
 // ------------------------------------------------------------------ screens
 function setMode(m) { A.mode = m; document.body.toggleAttribute('data-play', m === 'match'); $('#touch').hidden = !(m === 'match' && mine().includes('touch')); if (touch) awake(m === 'match') }
@@ -231,6 +234,7 @@ setInterval(() => { if (!A.net) return; const t = now(); if (A.guest) { if (!A.m
 // ------------------------------------------------------------------ buttons
 function onKey(k) {
   au.unlock(); if (opt.music && !au.music.on) au.music.start(A.mode === 'match' ? 'match' : 'menu'); const esc = k.code === 'Escape' || k.act === 'start' && A.mode === 'match', nat = document.activeElement?.tagName === 'BUTTON' && document.activeElement.matches(':focus-visible')
+  if (k.act === 'emote') return emote(k.dev, k.slot)
   if (A.mode === 'match' && !U.hasPanel()) { if (esc || k.code === 'KeyP' && !k.act) pause(true); return }
   if (k.code === 'Escape' || k.pad && k.act === 'b' && (U.hasPanel() || A.mode !== 'lobby')) { if (U.close()) au.ui('back'); else if (A.mode === 'lobby') leaveLobbyOrRoom(); else if (A.mode === 'vote' && !A.guest && !A.v?.done) goLobby(false); return } if (k.pad && k.act === 'start' && U.hasPanel()) { U.close(); return }
   if (A.mode === 'lobby' && !U.hasPanel()) { if (k.act === 'start') { if (!A.guest && A.L.humans()) { for (const s of A.L.seats) if (s.who) s.ready = true; go() } return } if (!k.act || !k.dev || k.act === 'a' && nat) return; let d = k.dev; const me = mine(); if (!me.includes(d)) { if (k.pad && k.act === 'b' && !me.length) return leaveLobbyOrRoom(); if (k.act === 'a' && !(k.code === 'Enter' && me.length)) return joinDev(d); if (d[0] === 'k' && me.length) d = me.find(q => q[0] === 'k') || me[0]; else return } if (k.act === 't') { if (!A.guest) U.rules(A.L, setRule); return } lobbyAct(whoOf(d), k.act); return }
