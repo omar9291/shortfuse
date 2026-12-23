@@ -197,3 +197,5 @@ body.tch #tip{bottom:auto;top:max(74px,calc(13*var(--u)))}
 .acts .btn:not(.nf):not(:last-child){margin-right:max(18px,calc(1.8*var(--u)))}
 @media (max-height:460px){.box:has(.cr-rules){max-width:min(94vw,640px)}}
 @media (orientation:portrait) and (max-width:600px){.box .acts{row-gap:12px}}
+/* bars and state line up on all cards, also when one text needs two lines */
+.seat{display:flex;flex-direction:column}.seat .pk{flex:1 0 auto}.seat .nm,.seat .stats,.seat .st{flex:none}
