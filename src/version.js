@@ -1,2 +1,2 @@
-// written by tools/offline.mjs, goes up by one with every release
-export const N = 10, DAY = '23 DEC 2026'
+// written by tools/offline.mjs, the number comes from src/news.js
+export const N = 10.1, DAY = '23 DEC 2026'
