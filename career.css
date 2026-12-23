@@ -98,3 +98,14 @@
 /* short ones: the six in one line each */
 @media (orientation:portrait) and (max-height:740px){.cr-six{--f:34px}.cr-six>div{grid-template-columns:auto auto;gap:8px;justify-content:center;padding:4px 0}.cr-six b.dis{display:none}.cr-six span{justify-items:start}.cr-road{--art:9vh}.cr-low .cr-note{min-height:58px}}
 @media (orientation:portrait) and (max-width:600px){.cr{--pad:14px}.cr-gain{display:grid;grid-template-columns:1fr 1fr;width:auto}.cr-c{padding:4px 7px}.cr-c:nth-child(odd){border-left:0}.cr-c:nth-child(n+3){border-top:2px solid rgba(34,26,28,.28)}.cr-c .cr-fuse{flex:1}.cr-c>span:last-child{flex:1;min-width:0}.cr-c.new{grid-column:1/-1}.cr-pop{align-items:flex-start;padding-top:24vh}.cr-new{width:min(128px,29vw)}}
+
+/* tablets held upright: the six stand in one line */
+@media (orientation:portrait) and (min-width:601px){.cr-six{grid-template-columns:repeat(6,minmax(0,1fr));--f:min(9vw,6.5vh)}.cr-six b.dis{font-size:clamp(10.5px,1.5vw,16px)}}
+/* ---- on the card of a player (profileui.js) */
+.pf-head .pf-facts{grid-template-columns:repeat(6,auto)}.pf-duel tbody td{line-height:1.2}
+.pf-facts .cr-n{display:flex;font-size:inherit;color:inherit;--i:max(15px,calc(1.7*var(--u)))}
+.pf-rk{position:relative;--i:max(24px,calc(3.3*var(--u)))}.pf-facts .pf-rk{padding-left:calc(var(--i) + 1.1em)}.pf-rk .cr-badge{position:absolute;left:.45em;top:50%;margin-top:calc(var(--i)*-.5)}.pf-facts .pf-rk b{font-size:max(15px,calc(1.75*var(--u)));line-height:1.5}
+.pf-cast .cr-n{display:flex;justify-content:center;--i:max(13px,calc(1.35*var(--u)))}
+@media (max-height:460px){.pf-facts .pf-rk b{font-size:15px;line-height:1.38}.pf-facts .cr-n{--i:14px}.pf-cast .cr-n{--i:12px}.pf-duel tbody tr>*{line-height:1.12!important}.pf-duel tbody td{font-size:14px}}
+@media (orientation:portrait){.pf-head .pf-facts{grid-template-columns:repeat(4,auto)}.pf-facts .pf-cup,.pf-facts .pf-rk{grid-column:span 2;border-top:2px solid rgba(34,26,28,.25)}.pf-facts .pf-cup{border-left:0;padding-left:0}}
+@media (orientation:portrait) and (max-width:600px){.pf-cast small{font:700 12.5px/1.15 "Big Shoulders Display",sans-serif;letter-spacing:0}}
