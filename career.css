@@ -109,3 +109,8 @@
 @media (max-height:460px){.pf-facts .pf-rk b{font-size:15px;line-height:1.38}.pf-facts .cr-n{--i:14px}.pf-cast .cr-n{--i:12px}.pf-duel tbody tr>*{line-height:1.12!important}.pf-duel tbody td{font-size:14px}}
 @media (orientation:portrait){.pf-head .pf-facts{grid-template-columns:repeat(4,auto)}.pf-facts .pf-cup,.pf-facts .pf-rk{grid-column:span 2;border-top:2px solid rgba(34,26,28,.25)}.pf-facts .pf-cup{border-left:0;padding-left:0}}
 @media (orientation:portrait) and (max-width:600px){.pf-cast small{font:700 12.5px/1.15 "Big Shoulders Display",sans-serif;letter-spacing:0}}
+/* the version, over the player card */
+.ver{justify-self:end;display:flex;align-items:center;gap:.5em;min-height:26px;padding:.2em .7em;background:rgba(34,20,24,.82);color:var(--paper);border-radius:99px;font:700 max(12.5px,calc(1.05*var(--u)))/1.1 "Big Shoulders Display",sans-serif;letter-spacing:.04em;white-space:nowrap}
+.ver::before{content:"";width:.62em;height:.62em;border-radius:50%;background:#a99;flex:none}.ver[data-s=ok]::before{background:#5fce5a}.ver[data-s=old]{background:var(--gold);color:var(--ink)}.ver[data-s=old]::before{background:var(--red)}.ver:hover{text-decoration:underline}
+@media (orientation:portrait){.ver{position:absolute;left:18px;top:max(18px,env(safe-area-inset-top))}.title:has(.hint) .ver{top:calc(max(16px,env(safe-area-inset-top)) + 66px)}}
+@media (orientation:portrait) and (max-width:600px){.ver{display:grid;grid-template-columns:auto 1fr;gap:.1em .5em;max-width:calc(100vw - 232px);padding:.4em .8em;border-radius:10px;text-align:left;white-space:normal}.ver span{grid-column:2}}

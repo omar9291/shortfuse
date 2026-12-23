@@ -18,10 +18,11 @@ let onAsk = null; export const install = { get ready() { return !!ask }, on(f) {
 for (const n of ['gesturestart', 'gesturechange']) document.addEventListener(n, e => e.preventDefault())
 if (touch) document.addEventListener('touchmove', e => { if (document.body.dataset.play !== undefined && !e.target.closest?.('.pan')) e.preventDefault() }, { passive: false })
 // a complete copy of the game stays on the device. A newer version loads in the background and is switched in only while nothing runs
-export const keep = idle => { if (!('serviceWorker' in nav) || !(location.protocol === 'https:' || Q.has('sw')) || nav.connection?.saveData) return; const sw = nav.serviceWorker, start = !!sw.controller; let reg = null, once = false, had = start, seen = Date.now(); sw.addEventListener('controllerchange', () => { if (had && !once) { once = true; location.reload() } had = true })
-  setTimeout(() => sw.register('sw.js', { updateViaCache: 'none' }).then(r => { reg = r }).catch(() => { }), start ? 0 : 4000)
-  // an app on a phone sleeps for days and is never started again, so the open title screen looks for a newer version too, at most every 15 minutes
-  setInterval(() => { if (!had || !reg || !idle()) return; if (reg.waiting) reg.waiting.postMessage('go'); else if (!document.hidden && Date.now() - seen > 9e5) { seen = Date.now(); reg.update().catch(() => { }) } }, 1500) }
+let reg = null, due = false; export const fresh = () => { due = !reg; reg?.update().catch(() => { }) }
+export const keep = idle => { if (!('serviceWorker' in nav) || !(location.protocol === 'https:' || Q.has('sw')) || nav.connection?.saveData && !nav.serviceWorker.controller) return; const sw = nav.serviceWorker, start = !!sw.controller; let once = false, had = start, seen = Date.now(); sw.addEventListener('controllerchange', () => { if (had && !once) { once = true; location.reload() } had = true })
+  setTimeout(() => sw.register('sw.js', { updateViaCache: 'none' }).then(r => { reg = r; if (due) fresh() }).catch(() => { }), start ? 0 : 4000)
+  // an app on a phone sleeps for days and is never started again, so the open title screen looks for a newer version too, at most every 5 minutes
+  setInterval(() => { if (!had || !reg || !idle()) return; if (reg.waiting) reg.waiting.postMessage('go'); else if (!document.hidden && Date.now() - seen > 3e5) { seen = Date.now(); reg.update().catch(() => { }) } }, 1500) }
 // Picture size on a phone: counted in pixels, not in steps of the screen's own density. A phone packs nine real pixels into one, a third of them is plenty at arm's length
 const BUDGET = [1.7e6, 1.05e6, .72e6, .48e6, .33e6, .24e6], Q0 = [.75, 1, 1.5, 2]
 export const PHONE = [[2], [1], [1], [1], [0], [0]]
