@@ -95,10 +95,12 @@ export function itemPic(id) {
 // a blast goes off at the rim, a dunk is a real one with the rules of the game, a move is played by the figure. Everything repeats as long as it is selected
 function director(P) {
   const { V, au } = P, F = V.F, HOOP = { x: 9.5, y: 3, z: 0 }, AT = { x: 6.3, z: 1.3 }, FROM = { x: 5.4, z: .9 }, no = { x: 0, z: 0, a: false, b: false, t: false }
-  let c = 0, q = null, run = 0, t = 0, next = 0, n = 0, G = null, rect = null, cam = null, line = false, jobs = Promise.resolve()
+  let c = 0, q = null, run = 0, t = 0, next = 0, n = 0, G = null, rect = null, cam = null, line = false, full = false, jobs = Promise.resolve()
   // what has to be in the picture: a point, how many metres around it, from which side
   const SHOT = { x: { x: 8.6, y: 2.75, z: 0, w: 7.4, h: 6.2, a: -.16, up: .13, d: 13 }, d: { x: 7.6, y: 2.3, z: 0, w: 6.7, h: 5.2, a: -.14, up: .02, d: 11 }, w: { x: AT.x, y: 1.2, z: AT.z, w: 2.9, h: 3.1, a: .10, up: .07, d: 9.5 } }
-  const shot = () => { const s = SHOT[q?.k === 'e' ? 'w' : q?.k || 'w'], tall = Math.max(1, ROSTER[c].h / 1.95); return s === SHOT.w ? { ...s, y: 1.2 * tall, h: 3.1 * tall } : s }
+  // the big preview shows a blast the way it comes in a match: a dunk, and the ball goes off at the rim
+  const BIG = { x: 7.7, y: 2.75, z: 0, w: 7.6, h: 6.4, a: -.14, up: .05, d: 12 }, real = () => q?.k === 'd' || full && q?.k === 'x'
+  const shot = () => { if (full && real()) return BIG; const s = SHOT[q?.k === 'e' ? 'w' : q?.k || 'w'], tall = Math.max(1, ROSTER[c].h / 1.95); return s === SHOT.w ? { ...s, y: 1.2 * tall, h: 3.1 * tall } : s }
   function view(cp, look, dt) { const s = shot(), k = cam ? 1 - Math.exp(-dt * 4.2) : 1; cam ||= { ...s }; for (const i in s) cam[i] += (s[i] - cam[i]) * k
     cp.set(cam.x + Math.sin(cam.a) * cam.d, cam.y + Math.sin(cam.up) * cam.d, cam.z + Math.cos(cam.a) * cam.d); look.set(cam.x, cam.y, cam.z); const r = rect || { x: 0, y: 0, w: V.w, h: V.h }, hh = Math.max(cam.h, cam.w * r.h / r.w); V.camFov = Math.min(100, 2 * Math.atan(hh / 2 / cam.d * V.h / r.h) * 180 / Math.PI); V.cam.setViewOffset(V.w, V.h, V.w / 2 - r.x - r.w / 2, V.h / 2 - r.y - r.h / 2, V.w, V.h) }
   const figure = async (p = AT, a = 0) => { await V.setLine([{ k: 0, c, team: 0, x: p.x, z: p.z, a, loop: null }]); line = true }
@@ -107,7 +109,7 @@ function director(P) {
   // the dunk: from a standing start to the rim, a short cheer, a jog back
   function again() { const { S, p } = G; S.phase = 'play'; S.pt = 9; S.clock = 99; S.score = [0, 0]; p.boom = 0; p.sta = 1; p.nog = p.cd = 0; Object.assign(S.B, { st: 'held', by: 0, team: 0, fuse: 14, shot: null, pass: null }); G.st = 'go'; G.t = G.all = 0 }
   async function dunk(my) { if (G?.p.c !== c) { if (G) { G = null; V.clear() } await figure(FROM, Math.PI / 2); if (my !== run) return }
-    const S = makeGame({ chars: [c], teams: [0], eq: [{ d: q.id }] }), p = S.P[0]; await V.load(S, [false]); if (my !== run) { if (V.S === S) V.clear(); return } V.setLine(null); line = false; V.eq = [{ x: P.out().x, w: P.out().w }]; Object.assign(p, FROM, { a: Math.PI / 2, px: FROM.x, pz: FROM.z, pr: Math.PI / 2 }); G = { S, p, acc: 0, n: 0 }; again() }
+    const S = makeGame({ chars: [c], teams: [0], eq: [{ d: q.k === 'd' ? q.id : P.out().d }] }), p = S.P[0]; await V.load(S, [false]); if (my !== run) { if (V.S === S) V.clear(); return } V.setLine(null); line = false; V.eq = [{ x: q.k === 'x' ? q.id : P.out().x, w: P.out().w }]; Object.assign(p, FROM, { a: Math.PI / 2, px: FROM.x, pz: FROM.z, pr: Math.PI / 2 }); G = { S, p, acc: 0, n: 0 }; again() }
   function play(dt) { const { S, p } = G, B = S.B, g = dt * V.timeScale(dt); let k = 0; G.acc += g
     while (G.acc >= DT && k++ < 6) { G.acc -= DT; G.t += DT; G.all += DT; p.px = p.x; p.py = p.y; p.pz = p.z; p.pr = p.a; B.px = B.x; B.py = B.y; B.pz = B.z; S.ev.length = 0; const i = { ...no }
       if (G.st === 'go') { if (G.t > .5) { i.x = 1; i.a = rimDist(p) < dunkRange(p) * .97 } else if (G.t < .1) i.x = .3; if (p.st === 'dunk') G.st = 'air' } else if (G.st === 'air') { if (S.phase === 'scored' && p.st === 'free') { G.st = 'cheer'; G.t = 0 } } else if (G.st === 'cheer') { if (G.t > 1.7) G.st = 'back' }
@@ -116,33 +118,44 @@ function director(P) {
       for (const e of S.ev) { V.event(e, S); if (e.k !== 'score') { if (!G.n) au.event(e, S, [0]) } else if (G.n++) au.kaboom(0, .5, ROSTER[c].fx); else au.event(e, S, [0]) } }
     if (k > 6) G.acc = 0; V.frame(S, g, dt, clamp(G.acc / DT, 0, 1)) }
   const api = {
-    set rect(r) { rect = r },
+    set rect(r) { rect = r }, set full(v) { full = v },
     // a = { k, id }, an empty id is what the character brings along
-    show(a, ch = c) { c = ch; q = a; const my = ++run; t = 0; next = .25; n = 0; F.reset(); jobs = jobs.then(async () => { if (my !== run) return; if (a.k === 'd') return dunk(my); await figure(); if (my !== run) return; if (G) { G = null; V.clear() } t = 0 }).catch(e => console.warn('stage', e)) },
-    tick(dt) { V.camera = view; if (G && V.S !== G.S) { G = null; api.show(q) } if (G) return play(dt); t += dt; if (line && q && q.k !== 'd' && t >= next) { let T = 4.2; if (q.k === 'x') blast(); else T = move(); n++; next = t + T } V.frame(null, dt * V.timeScale(dt), dt) },
+    show(a, ch = c) { c = ch; q = a; const my = ++run; t = 0; next = .25; n = 0; F.reset(); jobs = jobs.then(async () => { if (my !== run) return; if (real()) return dunk(my); await figure(); if (my !== run) return; if (G) { G = null; V.clear() } t = 0 }).catch(e => console.warn('stage', e)) },
+    tick(dt) { V.camera = view; if (G && V.S !== G.S) { G = null; api.show(q) } if (G) return play(dt); t += dt; if (line && q && !real() && t >= next) { let T = 4.2; if (q.k === 'x') blast(); else T = move(); n++; next = t + T } V.frame(null, dt * V.timeScale(dt), dt) },
     party() { const x = G ? G.p.x : AT.x, z = G ? G.p.z : AT.z; F.burst({ x, y: 1.4, z }, 90, ['#fff2a0', '#ffd21f', '#ffffff', '#ff8a2a'], { s0: 2, s1: 7, up: 3, life: .9, w: .06 }); F.ring({ x, z, y: 0 }, 2.2, '#ffcf5a', { T: .5 }); F.confetti(x, 3.6, z, 34, ['#e2412b', '#f2b233', '#fff1d6'], 1.6) },
-    off() { run++; q = G = cam = null; line = false },
+    off() { run++; q = G = cam = null; line = full = false },
   }
   return api
 }
 
 // ------------------------------------------------------------------ the screen
 export function shopUI(U, P) {
-  const { h, btn } = U.kit, acc = P.acc, au = P.au, stage = director({ ...P, out: () => acc.career().out }); let ui = null, who = -1
+  const { h, btn } = U.kit, acc = P.acc, au = P.au, stage = director({ ...P, out: () => acc.career().out }); let ui = null, who = -1, peek = null
   const ARW = d => `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="${d < 0 ? 'M14 2L4 10l10 8z' : 'M6 2l10 8-10 8z'}"/></svg>`, spark = () => h('i', { class: 'sh-spk', 'aria-hidden': 'true' }), kindName = k => KIND[k][0] + KIND[k].slice(1).toLowerCase()
   const own = k => ({ k, id: '', own: true, name: 'OWN STYLE', line: { x: 'Everybody on the crew blows up in a different way.', d: 'Everybody on the crew has a different one.', w: 'Everybody on the crew has a different one.' }[k] })
   // where a thing comes from that nobody sells
   const source = q => q.from === 'pass' ? ['PASS STEP ' + (PASS.steps.indexOf(q.id) + 1), t => `You are at step ${t.step}.`] : ['TROPHY ROAD ' + n0(ROAD.find(r => r[1] === q.id)?.[0] || 0), t => `You are at ${n0(t.road)}.`]
   const reduced = () => P.opt?.reduce || matchMedia('(prefers-reduced-motion:reduce)').matches
 
+  // ---- the big preview: the whole screen is the court, everything there is can be watched, owned or not
+  const PLAY = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 2l12 8-12 8z"/></svg>'
+  const first = () => { if (who < 0) { const a = acc.me(), s = sum(a), l = P.last?.(); who = [l, s.most, a.fav].find(i => ROSTER[i]) ?? 0 } }
+  function big(l, i, done) { const T = acc.career(), n = h('h2', { class: 'dis' }), chip = h('span', { class: 'sh-rar num' }), kd = h('span', { class: 'sh-kd' }), st = h('p', { class: 'pk-st', role: 'status' }), ar = d => h('button', { class: 'ar', type: 'button', id: d < 0 ? 'bPkL' : 'bPkR', 'aria-label': d < 0 ? 'The one before' : 'The next one', html: ARW(d), onclick: () => { i = (i + d + l.length) % l.length; put() } })
+    const area = h('div', { class: 'pk-area' }), node = h('div', { class: 'pk' }, area, h('div', { class: 'pk-top' }, btn('BACK', () => U.close(), 'alt sm nf back', '', 'bPkBack'), h('p', { class: 'dis pk-tag' }, 'PREVIEW')), h('div', { class: 'pk-low' }, l.length > 1 ? ar(-1) : null, h('div', { class: 'pk-in' }, h('div', { class: 'pk-nm' }, n, h('p', { class: 'sh-meta' }, chip, kd)), st), l.length > 1 ? ar(1) : null))
+    const put = () => { const q = l[i], mine = q.own || T.have.has(q.id); n.textContent = q.name; chip.className = 'sh-rar num r-' + (q.r || 'o'); chip.textContent = q.own ? 'BUILT IN' : RARE[q.r].name; kd.textContent = kindName(q.k); st.textContent = mine ? 'You have it.' : q.from === 'shop' ? `Not yours yet. ${n0(priceOf(q, Date.now(), ready))} sparks in the shop.` : `Not yours yet. ${q.from === 'pass' ? 'Pass, step ' + (PASS.steps.indexOf(q.id) + 1) : n0(ROAD.find(r => r[1] === q.id)?.[0] || 0) + ' trophies'}.`; stage.show(q, who) }
+    stage.full = true; peek = { fit() { const r = area.getBoundingClientRect(); if (r.width > 20) stage.rect = { x: r.left, y: r.top, w: r.width, h: r.height } } }; U.panel(node, () => { peek = null; stage.full = false; done(l[i]) }); peek.fit(); put(); if (U.keys) U.focus(node.querySelector('#bPkR') || node.querySelector('#bPkBack')) }
+  // from the pass and the trophy road: ids is what the arrows go through, back gets the id one stopped at
+  U.peek = (id, ids, back) => { const l = ids.map(itemOf).filter(q => q && ready(q.id)), i = l.findIndex(q => q.id === id); if (i < 0) return; first(); P.on(dt => { peek?.fit(); stage.tick(dt) }); U.show('shop', h('div', { class: 'scr shop pk-on' })); const go = q => { ui = null; P.end(() => back(q.id)) }; ui = { leave: () => go(l[i]) }; big(l, i, go) }
+
   function open(tab, { back = null, kind = '' } = {}) {
     if (!acc.me()) return P.named(() => open(tab, { back, kind }))
-    if (who < 0) { const a = acc.me(), s = sum(a), l = P.last?.(); who = [l, s.most, a.fav].find(i => ROSTER[i]) ?? 0 }
+    first()
     P.on(tick); let T = acc.career(), cur = null, mark = -1, sure = 0, cards = [], day = dayOf(Date.now()), wait = 0, fresh = new Set()
     const money = h('b', { class: 'num' }), purse = h('p', { class: 'sh-purse', role: 'status' }, spark(), money), area = h('div', { class: 'sh-stage', 'aria-hidden': 'true' }), nm = h('b', { class: 'dis' }), turn = d => { who = (who + d + ROSTER.length) % ROSTER.length; stage.show(cur, who); person() }
     const title = h('h2', { class: 'dis' }), chip = h('span', { class: 'sh-rar num' }), kd = h('span', { class: 'sh-kd' }), say = h('p', { class: 'sh-line' }), places = h('div', { class: 'sh-places', role: 'group', 'aria-label': 'Four places for emotes' }), go = btn('', () => press(), 'sm', '', 'bShGo'), hint = h('p', { class: 'sh-hint', role: 'status' }), info = h('div', { class: 'sh-info' }, h('div', { class: 'sh-top' }, title, h('p', { class: 'sh-meta' }, chip, kd)), say, places, h('div', { class: 'sh-do' }, go, hint)); go.append(h('i', { class: 'sh-burn' }))
     const list = h('div', { class: 'sh-list' }), rail = h('nav', { class: 'sh-rail', 'aria-label': 'Kinds' }), tabs = h('div', { class: 'sh-tabs' }, ['shop', 'locker'].map(k => { const b = h('button', { type: 'button', class: 'dis', id: k === 'shop' ? 'bShShop' : 'bShLock', onclick: () => { if (k !== tab) { tab = k; fill() } } }, k.toUpperCase()); b._k = k; return b }))
-    const node = h('div', { class: 'scr shop' }, area, btn('BACK', () => leave(), 'alt sm nf back', '', 'bShBack'), h('div', { class: 'sh-low' }, h('div', { class: 'sh-who' }, h('button', { class: 'ar', type: 'button', 'aria-label': 'Previous character', html: ARW(-1), onclick: () => turn(-1) }), nm, h('button', { class: 'ar', type: 'button', 'aria-label': 'Next character', html: ARW(1), onclick: () => turn(1) })), info), h('div', { class: 'sh-sheet' }, rail, h('div', { class: 'sh-head' }, tabs, purse), list))
+    const watch = h('button', { type: 'button', class: 'sh-watch', id: 'bShWatch', onclick: () => wide() }, h('i', { html: PLAY }), h('b', { class: 'dis' }, 'PREVIEW')), wide = () => { calm(); words(); const l = cur.own ? [cur] : ITEMS.filter(q => q.k === cur.k && ready(q.id)); node.classList.add('pk-on'); big(l, l.indexOf(cur), q => { node.classList.remove('pk-on'); if (!ui) return; const b = cards.find(b => key(b._q) === key(q)); cur = null; pick(q); b?.scrollIntoView({ block: 'nearest' }) }) }
+    const node = h('div', { class: 'scr shop' }, area, watch, btn('BACK', () => leave(), 'alt sm nf back', '', 'bShBack'), h('div', { class: 'sh-low' }, h('div', { class: 'sh-who' }, h('button', { class: 'ar', type: 'button', 'aria-label': 'Previous character', html: ARW(-1), onclick: () => turn(-1) }), nm, h('button', { class: 'ar', type: 'button', 'aria-label': 'Next character', html: ARW(1), onclick: () => turn(1) })), info), h('div', { class: 'sh-sheet' }, rail, h('div', { class: 'sh-head' }, tabs, purse), list))
     const leave = () => { ui = null; P.end(back) }, person = () => { nm.textContent = ROSTER[who].name; for (const e of node.querySelectorAll('.sh-face')) e.src = `assets/pics/${ROSTER[who].id}_a.webp` }
     const key = q => q.k + q.id, wornAt = q => q.k === 'e' ? T.out.e.indexOf(q.id) : (T.out[q.k] || '') === q.id ? 0 : -1, has = q => q.own || T.have.has(q.id), price = q => priceOf(q, Date.now(), ready), free = () => mark >= 0 ? mark : T.out.e.indexOf('')
 
@@ -158,7 +171,7 @@ export function shopUI(U, P) {
     const count = v => { const a = money._v ?? v, t0 = performance.now(); money._v = v; purse.setAttribute('aria-label', n0(v) + ' sparks'); const f = () => { if (money._v !== v) return; const k = reduced() ? 1 : clamp((performance.now() - t0) / 600, 0, 1); money.textContent = n0(a + (v - a) * k); if (k < 1) requestAnimationFrame(f) }; f() }
 
     // ---- the chosen thing: what it is, and the one button
-    function pick(q, b) { const same = cur && key(cur) === key(q); cur = q; calm(); if (!same) { stage.show(q, who); info.classList.remove('gone'); void info.offsetWidth } else if (b && U.keys && !go.hidden && !go.disabled) U.focus(go); words(); paint() }
+    function pick(q, b) { const same = cur && key(cur) === key(q); cur = q; calm(); if (!same) { stage.show(q, who); info.classList.remove('gone'); void info.offsetWidth } else if (b && U.keys && !go.hidden && !go.disabled) U.focus(go); else if (b && !U.keys) return wide(); words(); paint() }
     const calm = () => { clearTimeout(sure); sure = 0; go.classList.remove('hot'); go.style.minWidth = '' }, label = t => { if (go.firstChild.data !== t) go.firstChild.data = t }
     function words() { const q = cur, w = wornAt(q), mine = has(q); title.textContent = q.name; chip.className = 'sh-rar num r-' + (q.r || 'o'); chip.textContent = q.own ? 'BUILT IN' : RARE[q.r].name; kd.textContent = kindName(q.k); say.textContent = q.line; go.hidden = go.disabled = false; go.classList.toggle('alt', w >= 0); let t = ''
       places.hidden = !(q.k === 'e' && mine); info.classList.toggle('em', !places.hidden); if (!places.hidden) { const f = free(); places.replaceChildren(...T.out.e.map((id, i) => h('button', { type: 'button', class: (id === q.id ? 'f' : '') + (w < 0 && i === f ? ' next' : ''), 'aria-label': `Place ${i + 1}: ${itemOf(id)?.name || 'empty'}. ${id === q.id ? 'Take it off' : 'Put ' + q.name + ' here'}`, onclick: () => put(i) }, h('b', { class: 'num' }, i + 1), id && ready(id) ? h('span', { html: itemPic(id) }) : null))) }
@@ -190,12 +203,12 @@ export function shopUI(U, P) {
       const first = tab === 'shop' ? want ? cards.find(b => b._q.k === want && !b._deal) : cards[0] : cards.find(b => b._q.k === (want || 'x') && wornAt(b._q) >= 0) || cards.find(b => b._q.k === want) || cards[0]; if (first) { first.classList.add('def'); pick(first._q) } if (want) { const s = list.querySelector(`[data-k="${want}"]`); if (s) list.scrollTop = s.offsetTop - list.offsetTop } spot(); if (U.keys && first) U.focus(first) }
     const spot = () => { const y = list.scrollTop + list.clientHeight * .3; let k = ''; for (const s of list.querySelectorAll('.sh-sec')) if (s.offsetTop - list.offsetTop <= y) k = s.dataset.k; if (list.scrollTop + list.clientHeight > list.scrollHeight - 4) k = rail.lastChild?._k; for (const b of rail.children) b.classList.toggle('f', b._k === k) }; list.addEventListener('scroll', spot, { passive: true })
     // every frame: where the free part of the screen is, and the clock of the deals
-    function tick(dt) { wait -= dt; if (wait <= 0) { wait = .25; const r = area.getBoundingClientRect(); if (r.width > 20) stage.rect = { x: r.left, y: r.top, w: r.width, h: r.height }; if (tab === 'shop') { const t = left(); if (clock.textContent !== t) clock.textContent = t; if (dayOf(Date.now()) !== day) fill() } } stage.tick(dt) }
+    function tick(dt) { wait -= dt; if (peek) { peek.fit(); stage.tick(dt); return } if (wait <= 0) { wait = .25; const r = area.getBoundingClientRect(); if (r.width > 20) stage.rect = { x: r.left, y: r.top, w: r.width, h: r.height }; if (tab === 'shop') { const t = left(); if (clock.textContent !== t) clock.textContent = t; if (dayOf(Date.now()) !== day) fill() } } stage.tick(dt) }
     ui = { leave, tab: k => { if (k !== tab) { tab = k; fill() } } }; U.show('shop', node); person(); fill(kind && KIND[kind] ? kind : ''); count(T.sparks); const d = !U.mouse && node.querySelector('.def'); if (d) { U.keys = true; U.focus(d) } }
 
   U.shop = (o = {}) => open('shop', o)
   U.locker = (o = {}) => open('locker', o)
   // the way out for Escape and the B button, and the end of the show when another screen takes over
-  U.shopBack = () => ui?.leave(); U.shopOff = () => { ui = null; stage.off() }
+  U.shopBack = () => ui?.leave(); U.shopOff = () => { ui = peek = null; stage.off() }
   U.itemPic = itemPic
 }

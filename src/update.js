@@ -1,5 +1,5 @@
 // The version in the corner of the title screen. sw.js is never kept on the device, so the number in it is always the newest one that is out
-import { N, DAY } from './version.js'; import { fresh } from './mobile.js'; import { h } from './ui.js'
+import { N, DAY } from './version.js'; import { fresh } from './mobile.js'; import { h } from './ui.js'; import { NEWS } from './news.js'
 let state = 'look', out = N, at = 0, idle = () => false
 const app = () => window.SF_APP, own = () => !!navigator.serviceWorker?.controller
 const text = () => ({ look: 'Checking', ok: 'Up to date', off: 'No connection', old: `Version ${out} is loading` })[state]
@@ -15,7 +15,16 @@ const TRIED = 'shortfuse.tried'; let busy = false; async function change() { if 
     if (app() && crypto.subtle) { const all = new Blob(l.flatMap(f => [f, got[f]])), d = new Uint8Array(await crypto.subtle.digest('SHA-256', await all.arrayBuffer())), sum = [...d].map(x => x.toString(16).padStart(2, '0')).join('').slice(0, 12); if (sum !== s.match(/shortfuse-([0-9a-f]{12})/)[1]) throw 0 }
     while (!idle()) await new Promise(f => setTimeout(f, 1500))
     sessionStorage.setItem(TRIED, out); if (app()) sessionStorage.setItem('shortfuse.next', str(got['index.html']).replace(/<script>\/\*[^]*?<\/script>/, '').replace('<head>', `<head><base href="${base}">`)); location.reload() } catch { setTimeout(() => { busy = false }, 9e5) } }
-export const addVersion = U => { U.version = badge }
+export const addVersion = U => { U.version = badge; U.news = () => { const u = missed().length > 0; return h('button', { class: 'nw-b' + (u ? ' un' : ''), type: 'button', id: 'bNew', 'aria-label': u ? "What's new, not read yet" : "What's new", onclick: () => { const l = missed(); show(U, l.length ? l : NEWS.slice(0, 6)) } }, h('b', { class: 'dis' }, '?'), h('i', { class: 'dis', 'aria-hidden': 'true' }, '!')) } }
 // looks at the start, when somebody comes back to the game, when the network is back, and every five minutes. Never during a match
 export const watchVersion = (U, f) => { idle = f; const go = ms => { if (!document.hidden && idle() && Date.now() - at > ms) look() }; look(); document.addEventListener('visibilitychange', () => go(15e3)); addEventListener('pageshow', () => go(15e3)); addEventListener('online', () => go(0)); setInterval(() => { go(state === 'off' ? 3e4 : 3e5); if (state === 'old' && !document.hidden && idle()) change() }, 5000)
-  try { const k = 'shortfuse.version', was = +localStorage.getItem(k); localStorage.setItem(k, N); if (was && was < N) U.toast(`Updated to version ${N}.`, 5000) } catch { } }
+  news(U) }
+// what changed since this device was here last, once and before the first match. It counts as read when somebody closes it: any tap, click or key does. A new player has not missed anything.
+// The yellow ? on the title screen brings it back. It jumps with a red ! as long as there is something unread, for example when somebody came through an invitation
+const K = 'shortfuse.version', missed = () => { try { const was = +localStorage.getItem(K) || 0; return localStorage.getItem('shortfuse.name') ? NEWS.filter(q => q[0] > was && q[0] <= N) : [] } catch { return [] } }, read = () => { try { localStorage.setItem(K, N) } catch { } mark() }
+const mark = () => { const b = document.querySelector('#bNew'); if (b) { const u = missed().length > 0; b.classList.toggle('un', u); b.setAttribute('aria-label', u ? "What's new, not read yet" : "What's new") } }
+function news(U) { const l = missed(); if (l.length) show(U, l); else read() }
+function show(U, l) { const { btn } = U.kit, item = ([k, t, s]) => h('li', {}, h('b', { class: 'num nw-' + k[0] }, k), h('div', {}, h('b', {}, t), h('p', {}, s))), shut = () => { if (e.isConnected) U.close() }
+  const e = h('div', { class: 'nw', onclick: shut }, h('div', { class: 'label box' }, h('div', { class: 'in' }, h('div', { class: 'nw-top' }, h('h2', { class: 'dis' }, "WHAT'S NEW"), h('span', { class: 'num' }, `VERSION ${N}, ${l[0][1]}`)), h('ul', { class: 'pan-y' }, l.flatMap(q => q[2]).map(item)), h('div', { class: 'acts' }, btn("LET'S PLAY", shut, 'def', '', 'bNews')))))
+  const key = q => { if (q.metaKey || q.ctrlKey || q.altKey) return; if (/^(Arrow(Up|Down)|Page|Home|End)/.test(q.key)) { const u = e.querySelector('ul'); if (u.scrollHeight > u.clientHeight + 2) return u.scrollBy({ top: q.key.endsWith('Up') ? -90 : 90 }) } setTimeout(shut, 0) }
+  U.panel(e, () => { removeEventListener('keydown', key); read() }); setTimeout(() => { if (e.isConnected) addEventListener('keydown', key) }, 0) }

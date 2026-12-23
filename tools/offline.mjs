@@ -11,6 +11,7 @@ const order = ['index.html', ...now.slice(1), ...Object.keys(later)].sort((a, b)
 const live = f => { try { return execSync('git show origin/main:' + f, { stdio: ['ignore', 'pipe', 'ignore'] }).toString() } catch { return '' } }, base = live('src/version.js') || fs.readFileSync('src/version.js', 'utf8'), was = live('src/version.js') ? live('sw.js') : s
 let N = +base.match(/N = (\d+)/)[1]; fs.writeFileSync('src/version.js', base); let V = sum(); const day = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).toUpperCase()
 if (!was.includes(`const V = '${V}'`)) { N++; fs.writeFileSync('src/version.js', `// written by tools/offline.mjs, goes up by one with every release\nexport const N = ${N}, DAY = '${day}'\n`); V = sum() }
+const { NEWS } = await import(new URL('src/news.js', 'file://' + process.cwd() + '/')); if (NEWS[0][0] !== N) { console.error(`STOP: src/news.js has no block for version ${N}. Write what is new for the players first`); process.exit(1) }
 s = s.replace(/\n*\/\/ VERSION \d+[^\n]*\s*$/, '').trimEnd() + `\n// VERSION ${N}\n`
 const n0 = s.match(/\/\/ FILES = \[[^\]]*\]/)[0], n1 = s.match(/const V = '[^']*', FILES = \[[^\]]*\]/)[0]
 const fmt = l => JSON.stringify(l); s = s.replace(n0, () => '// FILES = ' + fmt([...now, ...Object.keys(later)])).replace(n1, () => `const V = '${V}', FILES = ${fmt(now)}`).replace(/const LATER = \{[^}]*\}/, () => 'const LATER = ' + JSON.stringify(later))
